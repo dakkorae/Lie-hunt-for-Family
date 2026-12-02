@@ -141,13 +141,13 @@ code{background:var(--chip);padding:1px 6px;border-radius:4px}
    ① Firebase 설정값 — Firebase 콘솔에서 복사한 값으로 바꿔 넣으세요
    =========================================================== */
 const firebaseConfig = {
-  apiKey: "AIzaSyAisD60ZpnIC1p3cQVura7Pwf2f6XwANRE",
-  authDomain: "lie-hunt-for-family.firebaseapp.com",
-  databaseURL: "https://lie-hunt-for-family-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: "lie-hunt-for-family",
-  storageBucket: "lie-hunt-for-family.firebasestorage.app",
-  messagingSenderId: "726326035245",
-  appId: "1:726326035245:web:6b253fdcef04dd5c1349a4"
+  apiKey: "AIzaSyDSQvuHwmLAqWNlJDzms4LUCxeUWEAONnA",
+  authDomain: "mahe-for-mobile.firebaseapp.com",
+  databaseURL: "https://mahe-for-mobile-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "mahe-for-mobile",
+  storageBucket: "mahe-for-mobile.firebasestorage.app",
+  messagingSenderId: "1082395378458",
+  appId: "1:1082395378458:web:505d748f68bbbd9623e2a3"
 };
 
 /* ===========================================================
@@ -338,10 +338,10 @@ async function createRoom(){
   let code;
   for(let i=0;i<8;i++){
     code = String(Math.floor(1000 + Math.random()*9000));
-    const s = await db.ref('rooms/'+code).get();
+    const s = await db.ref('liar_family/rooms/'+code).get();
     if(!s.exists()) break;
   }
-  await db.ref('rooms/'+code).set({
+  await db.ref('liar_family/rooms/'+code).set({
     host: myId, phase: 'lobby', round: 0, createdAt: Date.now(),
     joinToken: Math.random().toString(36).slice(2,10),
     players: { [myId]: { name, joinedAt: Date.now(), score: 0 } }
@@ -355,22 +355,22 @@ async function joinRoom(codeArg, token){
   if(!name) return toast('닉네임을 먼저 적어 주세요');
   if(!/^\d{4}$/.test(code)) return toast('입장 코드 4자리를 적어 주세요');
   myName = name; store('lh_name', name);
-  const s = await db.ref('rooms/'+code).get();
+  const s = await db.ref('liar_family/rooms/'+code).get();
   if(!s.exists()) return toast(token ? '이미 끝난 게임의 QR이에요. 호스트에게 새 QR을 받아 주세요' : '그런 방이 없어요. 코드를 다시 확인해 주세요');
   const r = s.val(); const ps = r.players || {};
   if(token && r.joinToken !== token) return toast('이미 끝난 게임의 QR이에요. 호스트에게 새 QR을 받아 주세요');
-  if(ps[myId]){ await db.ref(`rooms/${code}/players/${myId}/name`).set(name); return enterRoom(code); }
+  if(ps[myId]){ await db.ref(`liar_family/rooms/${code}/players/${myId}/name`).set(name); return enterRoom(code); }
   if(!['lobby','result'].includes(r.phase)) return toast('게임이 진행 중이에요. 이번 판이 끝나면 들어와 주세요');
   if(Object.keys(ps).length >= MAX_PLAYERS) return toast(`방이 가득 찼어요 (최대 ${MAX_PLAYERS}명)`);
   if(Object.values(ps).some(p => p.name === name)) return toast('같은 닉네임이 이미 있어요');
-  await db.ref(`rooms/${code}/players/${myId}`).set({ name, joinedAt: Date.now(), score: 0 });
+  await db.ref(`liar_family/rooms/${code}/players/${myId}`).set({ name, joinedAt: Date.now(), score: 0 });
   enterRoom(code);
 }
 
 function enterRoom(code){
   if(roomRef) roomRef.off();
   roomCode = code; store('lh_room', code); peek = false;
-  roomRef = db.ref('rooms/'+code);
+  roomRef = db.ref('liar_family/rooms/'+code);
   roomRef.on('value', snap => {
     room = snap.val();
     if(!room){ leaveLocal(); toast('게임이 종료되었어요'); return; }
@@ -390,10 +390,10 @@ function leaveLocal(){
 async function leaveRoom(){
   if(isHost()){
     if(!confirm('호스트가 나가면 방이 닫혀요. 나갈까요?')) return;
-    await db.ref('rooms/'+roomCode).remove();
+    await db.ref('liar_family/rooms/'+roomCode).remove();
   } else {
     if(!confirm('방에서 나갈까요?')) return;
-    await db.ref(`rooms/${roomCode}/players/${myId}`).remove();
+    await db.ref(`liar_family/rooms/${roomCode}/players/${myId}`).remove();
   }
 }
 
@@ -453,7 +453,7 @@ async function chooseAccused(pid){
 async function endGame(){
   if(!isHost()) return;
   if(!confirm('정말 게임을 종료할까요?\n모든 참가자가 처음 화면으로 돌아가고, 지금까지의 전적도 모두 사라져요.')) return;
-  await db.ref('rooms/'+roomCode).remove();
+  await db.ref('liar_family/rooms/'+roomCode).remove();
 }
 
 async function toLobby(){ await roomRef.update({ phase: 'lobby', game: null }); }
@@ -464,7 +464,7 @@ async function submitNumber(){
   const v = Number(raw);
   if(raw === '' || !Number.isInteger(v)) return toast('정수로 적어 주세요');
   if(v < g.min || v > g.max) return toast(`${g.min} ~ ${g.max} 사이의 숫자만 쓸 수 있어요`);
-  await db.ref(`rooms/${roomCode}/game/numbers/${myId}`).set(v);
+  await db.ref(`liar_family/rooms/${roomCode}/game/numbers/${myId}`).set(v);
 }
 
 /* ---------- 화면 그리기 ---------- */
@@ -709,7 +709,7 @@ async function act(a, id){
       case 'end': return await endGame();
       case 'peek': peek = !peek; return render();
       case 'kick':
-        if(confirm(`${nameOf(id)} 님을 내보낼까요?`)) await db.ref(`rooms/${roomCode}/players/${id}`).remove();
+        if(confirm(`${nameOf(id)} 님을 내보낼까요?`)) await db.ref(`liar_family/rooms/${roomCode}/players/${id}`).remove();
         return;
       case 'copy': {
         const url = inviteUrl();
@@ -755,15 +755,15 @@ if(db){
   const q = new URLSearchParams(location.search);
   const inviteRoom = q.get('t') ? q.get('room') : null;
   if(saved){
-    db.ref('rooms/'+saved).get().then(s => {
+    db.ref('liar_family/rooms/'+saved).get().then(s => {
       const r = s.exists() ? s.val() : null;
       const inRoom = r && r.players && r.players[myId];
       const stale = r && Date.now() - (r.createdAt || 0) > ROOM_TTL;
       // 새 QR로 들어왔거나, 오래된 방이면 이전 방에 다시 들어가지 않음
       if(inRoom && !stale && (!inviteRoom || inviteRoom === saved)) return enterRoom(saved);
       store('lh_room', null);
-      if(inRoom && r.host !== myId) db.ref(`rooms/${saved}/players/${myId}`).remove().catch(()=>{});
-      if(r && stale) db.ref('rooms/'+saved).remove().catch(()=>{});
+      if(inRoom && r.host !== myId) db.ref(`liar_family/rooms/${saved}/players/${myId}`).remove().catch(()=>{});
+      if(r && stale) db.ref('liar_family/rooms/'+saved).remove().catch(()=>{});
     }).catch(()=>{ store('lh_room', null); });
   }
 }
